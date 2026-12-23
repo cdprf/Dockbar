@@ -13,8 +13,13 @@ public static class PackageScanner
         "vcredist_x86.exe", "helper.exe", "shim.exe", "7z.exe", "7za.exe"
     };
 
+    private static bool _filterUninstallers = true;
+
     private static bool IsNoiseOrUninstallerExe(string exePath, string? packageName = null)
     {
+        if (!_filterUninstallers)
+            return false;
+
         var fileName = Path.GetFileName(exePath);
         if (NoiseExeNames.Contains(fileName))
             return true;
@@ -52,6 +57,7 @@ public static class PackageScanner
 
     public static List<DockAppEntry> ScanAll(DockSettingsData settings)
     {
+        _filterUninstallers = settings.FilterUninstallers;
         var results = new List<DockAppEntry>();
         var scoopItems = settings.ScanScoop ? ScanScoop() : new List<DockAppEntry>();
         var chocoItems = settings.ScanChocolatey ? ScanChocolatey(scoopItems) : new List<DockAppEntry>();

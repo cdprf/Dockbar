@@ -29,6 +29,7 @@ public class DockSettingsData
     public double FloatingTop { get; set; } = 80;
     public bool ScanScoop { get; set; } = true;
     public bool ScanChocolatey { get; set; } = true;
+    public bool FilterUninstallers { get; set; } = true;
     public List<string> CustomFolders { get; set; } = new();
     public List<string> PinnedExecutables { get; set; } = new();
     public List<string> PromotedFolders { get; set; } = new();

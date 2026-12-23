@@ -1,5 +1,5 @@
 #define MyAppName "PackageDockBar"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "cdprf"
 #define MyAppURL "https://github.com/cdprf/package-dock-bar"
 #define MyAppExeName "PackageDockBar.exe"
