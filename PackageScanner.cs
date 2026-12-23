@@ -13,6 +13,34 @@ public static class PackageScanner
         "vcredist_x86.exe", "helper.exe", "shim.exe", "7z.exe", "7za.exe"
     };
 
+    private static bool IsNoiseOrUninstallerExe(string exePath, string? packageName = null)
+    {
+        var fileName = Path.GetFileName(exePath);
+        if (NoiseExeNames.Contains(fileName))
+            return true;
+
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        // Keep intentional uninstaller apps like Bulk Crap Uninstaller (BCUninstaller.exe)
+        if (!string.IsNullOrEmpty(packageName) &&
+            packageName.Contains("uninstaller", StringComparison.OrdinalIgnoreCase) &&
+            baseName.StartsWith("BCU", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (baseName.StartsWith("unins", StringComparison.OrdinalIgnoreCase) ||
+            baseName.EndsWith("uninstall", StringComparison.OrdinalIgnoreCase) ||
+            baseName.EndsWith("uninstaller", StringComparison.OrdinalIgnoreCase) ||
+            baseName.Contains("_uninstall", StringComparison.OrdinalIgnoreCase) ||
+            baseName.Contains("-uninstall", StringComparison.OrdinalIgnoreCase) ||
+            baseName.Equals("uninst", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     private static readonly HashSet<string> SkipScoopPackages = new(StringComparer.OrdinalIgnoreCase)
     {
         "scoop", "scoop-completion", "cacert", "sudo", "dark", "dockercompletion"
@@ -195,7 +223,7 @@ public static class PackageScanner
 
             // Fallback: pick top-level exe(s) in currentDir
             var topExes = SafeGetExes(currentDir, SearchOption.TopDirectoryOnly)
-                .Where(f => !NoiseExeNames.Contains(Path.GetFileName(f)))
+                .Where(f => !IsNoiseOrUninstallerExe(f, pkgName))
                 .ToList();
 
             if (topExes.Count == 1)
@@ -292,7 +320,9 @@ public static class PackageScanner
                         : "";
 
                     var fullTarget = Path.GetFullPath(Path.Combine(currentDir, targetRel));
-                    if (File.Exists(fullTarget) && fullTarget.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    if (File.Exists(fullTarget) &&
+                        fullTarget.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                        !IsNoiseOrUninstallerExe(fullTarget, pkgName))
                     {
                         shortcuts.Add(new DockAppEntry
                         {
@@ -334,7 +364,7 @@ public static class PackageScanner
                 {
                     if (!rel.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                     var fullBin = Path.GetFullPath(Path.Combine(currentDir, rel));
-                    if (File.Exists(fullBin))
+                    if (File.Exists(fullBin) && !IsNoiseOrUninstallerExe(fullBin, pkgName))
                     {
                         bins.Add(new DockAppEntry
                         {
@@ -373,7 +403,7 @@ public static class PackageScanner
                 var name = Path.GetFileNameWithoutExtension(exe);
                 if (name.Equals("choco", StringComparison.OrdinalIgnoreCase) ||
                     name.Equals("chocolateyguicli", StringComparison.OrdinalIgnoreCase) ||
-                    NoiseExeNames.Contains(Path.GetFileName(exe)))
+                    IsNoiseOrUninstallerExe(exe))
                     continue;
 
                 if (seenExes.Add(exe))
@@ -405,7 +435,7 @@ public static class PackageScanner
                     continue;
 
                 var exes = SafeGetExes(toolsDir, SearchOption.AllDirectories)
-                    .Where(f => !NoiseExeNames.Contains(Path.GetFileName(f)))
+                    .Where(f => !IsNoiseOrUninstallerExe(f, pkgName))
                     .Where(f => !seenExes.Contains(f))
                     .ToList();
 
@@ -468,8 +498,7 @@ public static class PackageScanner
         // 2. Executables in this directory
         foreach (var exe in SafeGetExes(rootDir, SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
-            var fileName = Path.GetFileName(exe);
-            if (NoiseExeNames.Contains(fileName))
+            if (IsNoiseOrUninstallerExe(exe, packageName))
                 continue;
 
             children.Add(new DockAppEntry
@@ -486,8 +515,8 @@ public static class PackageScanner
         if (children.Count == 0)
             return null;
 
-        // Flatten single-child wrapper folder if it only wraps another folder with no direct files
-        if (children.Count == 1 && children[0].IsFolder && depth > 0)
+        // If filtering left only 1 real executable inside a subfolder/package, collapse to that single app directly
+        if (children.Count == 1)
             return children[0];
 
         return new DockAppEntry

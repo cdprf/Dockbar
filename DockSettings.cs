@@ -31,6 +31,7 @@ public class DockSettingsData
     public bool ScanChocolatey { get; set; } = true;
     public List<string> CustomFolders { get; set; } = new();
     public List<string> PinnedExecutables { get; set; } = new();
+    public List<string> PromotedFolders { get; set; } = new();
     public List<string> HiddenItems { get; set; } = new();
 }
 

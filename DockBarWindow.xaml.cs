@@ -175,23 +175,35 @@ public partial class DockBarWindow : Window
         bool vertical = s.Edge is DockEdge.Left or DockEdge.Right;
         var hidden = new HashSet<string>(s.HiddenItems, StringComparer.OrdinalIgnoreCase);
 
-        // 1. Pinned executables first
-        var allFlat = FlattenAll(_allRootEntries).ToList();
-        var pinnedEntries = new List<DockAppEntry>();
+        // 1. Pinned executables + Promoted folders first
+        var allFlat = FlattenAllWithFolders(_allRootEntries).ToList();
+        var promotedItems = new List<DockAppEntry>();
+
         foreach (var pinPath in s.PinnedExecutables)
         {
-            var match = allFlat.FirstOrDefault(x => x.ExecutablePath.Equals(pinPath, StringComparison.OrdinalIgnoreCase));
+            var match = allFlat.FirstOrDefault(x => !x.IsFolder && x.ExecutablePath.Equals(pinPath, StringComparison.OrdinalIgnoreCase));
             if (match != null && !hidden.Contains(match.Id))
             {
                 match.IsPinned = true;
-                pinnedEntries.Add(match);
+                promotedItems.Add(match);
             }
         }
 
-        foreach (var p in pinnedEntries)
+        foreach (var folderId in s.PromotedFolders)
+        {
+            var match = allFlat.FirstOrDefault(x => x.IsFolder &&
+                (x.Id.Equals(folderId, StringComparison.OrdinalIgnoreCase) ||
+                 x.WorkingDirectory.Equals(folderId, StringComparison.OrdinalIgnoreCase)));
+            if (match != null && !hidden.Contains(match.Id) && !promotedItems.Any(p => p.Id.Equals(match.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                promotedItems.Add(match);
+            }
+        }
+
+        foreach (var p in promotedItems)
             ItemsPanel.Children.Add(CreateAppButton(p, vertical, isPinnedBadge: true));
 
-        if (pinnedEntries.Count > 0)
+        if (promotedItems.Count > 0)
         {
             ItemsPanel.Children.Add(new Border
             {
@@ -389,6 +401,22 @@ public partial class DockBarWindow : Window
                 RenderBarItems();
             };
             cm.Items.Add(pinItem);
+        }
+        else if (entry.IsFolder && !entry.Id.StartsWith("GROUP:", StringComparison.OrdinalIgnoreCase))
+        {
+            cm.Items.Add(new Separator());
+            bool isPromoted = DockSettings.Current.PromotedFolders.Contains(entry.Id, StringComparer.OrdinalIgnoreCase);
+            var promItem = new MenuItem { Header = isPromoted ? Loc.T("CtxUnpromoteFolder") : Loc.T("CtxPromoteFolder") };
+            promItem.Click += (_, _) =>
+            {
+                if (isPromoted)
+                    DockSettings.Current.PromotedFolders.RemoveAll(p => p.Equals(entry.Id, StringComparison.OrdinalIgnoreCase));
+                else
+                    DockSettings.Current.PromotedFolders.Add(entry.Id);
+                DockSettings.Save();
+                RenderBarItems();
+            };
+            cm.Items.Add(promItem);
         }
 
         var hideItem = new MenuItem { Header = Loc.T("CtxHide") };
@@ -758,18 +786,15 @@ public partial class DockBarWindow : Window
         }
     }
 
-    private static IEnumerable<DockAppEntry> FlattenAll(IEnumerable<DockAppEntry> entries)
+    private static IEnumerable<DockAppEntry> FlattenAllWithFolders(IEnumerable<DockAppEntry> entries)
     {
         foreach (var e in entries)
         {
+            yield return e;
             if (e.IsFolder)
             {
-                foreach (var c in FlattenAll(e.Children))
+                foreach (var c in FlattenAllWithFolders(e.Children))
                     yield return c;
-            }
-            else
-            {
-                yield return e;
             }
         }
     }

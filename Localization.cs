@@ -23,6 +23,8 @@ public static class Loc
         ["CtxOpenTerminal"] = "Open in Terminal",
         ["CtxPin"] = "Pin to Main Bar",
         ["CtxUnpin"] = "Unpin from Main Bar",
+        ["CtxPromoteFolder"] = "Pin as Separate Menu on Bar",
+        ["CtxUnpromoteFolder"] = "Remove Separate Menu from Bar",
         ["CtxHide"] = "Hide from Bar",
 
         ["MenuDockEdge"] = "Dock Edge",
@@ -96,6 +98,8 @@ public static class Loc
         ["CtxOpenTerminal"] = "Terminalde Aç",
         ["CtxPin"] = "Ana Bara Sabitle",
         ["CtxUnpin"] = "Sabitlemeyi Kaldır",
+        ["CtxPromoteFolder"] = "Ana Barda Ayrı Menü Yap",
+        ["CtxUnpromoteFolder"] = "Ayrı Menüyü Bardan Kaldır",
         ["CtxHide"] = "Bardan Gizle",
 
         ["MenuDockEdge"] = "Kenar Konumu",
