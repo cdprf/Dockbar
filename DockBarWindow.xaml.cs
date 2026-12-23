@@ -236,6 +236,13 @@ public partial class DockBarWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
+        var imgGrid = new Grid
+        {
+            Width = s.IconSize,
+            Height = s.IconSize,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
         var img = new System.Windows.Controls.Image
         {
             Source = entry.Icon,
@@ -244,7 +251,40 @@ public partial class DockBarWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-        content.Children.Add(img);
+        imgGrid.Children.Add(img);
+
+        if (entry.IsFolder && !s.ShowLabels)
+        {
+            // Crisp corner indicator dot for folder/group icons in icon-only mode
+            imgGrid.Children.Add(new Border
+            {
+                Width = 9,
+                Height = 9,
+                CornerRadius = new CornerRadius(5),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(15, 23, 42)),
+                BorderThickness = new Thickness(1.5),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, -1, -1)
+            });
+        }
+
+        if (isPinnedBadge && !s.ShowLabels)
+        {
+            imgGrid.Children.Add(new Border
+            {
+                Width = 10,
+                Height = 2.5,
+                CornerRadius = new CornerRadius(1.5),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(56, 189, 248)),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, -3)
+            });
+        }
+
+        content.Children.Add(imgGrid);
 
         if (s.ShowLabels)
         {
