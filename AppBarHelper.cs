@@ -48,6 +48,26 @@ public static class AppBarHelper
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern int RegisterWindowMessage(string msg);
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    public static void ApplyBackdrop(Window window, string themeMode)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        try
+        {
+            int dark = themeMode.Equals("Light", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, ref dark, sizeof(int));
+
+            // DWMWA_SYSTEMBACKDROP_TYPE (38): 1=None, 2=Mica, 3=Acrylic, 4=Tabbed (Win11 22H2+)
+            int backdrop = themeMode.Equals("Acrylic", StringComparison.OrdinalIgnoreCase) ? 3 : 1;
+            DwmSetWindowAttribute(hwnd, 38, ref backdrop, sizeof(int));
+        }
+        catch { }
+    }
+
     public sealed class AppBarRegistration : IDisposable
     {
         private readonly Window _window;

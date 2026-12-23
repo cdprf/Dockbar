@@ -25,14 +25,18 @@ public class DockSettingsData
     public bool HoverOpenMenus { get; set; } = true;
     public int IconSize { get; set; } = 26;
     public double BarOpacity { get; set; } = 0.95;
+    public string ThemeMode { get; set; } = "Acrylic"; // Acrylic, Dark, Light
     public double FloatingLeft { get; set; } = 120;
     public double FloatingTop { get; set; } = 80;
     public bool ScanScoop { get; set; } = true;
     public bool ScanChocolatey { get; set; } = true;
     public bool FilterUninstallers { get; set; } = true;
+    public bool ShowRecentsMenu { get; set; } = true;
     public List<string> CustomFolders { get; set; } = new();
     public List<string> PinnedExecutables { get; set; } = new();
     public List<string> PromotedFolders { get; set; } = new();
+    public List<string> RecentExecutables { get; set; } = new();
+    public Dictionary<string, string> CustomIcons { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> HiddenItems { get; set; } = new();
 }
 

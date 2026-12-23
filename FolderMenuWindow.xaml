@@ -89,8 +89,17 @@
                         <DockPanel LastChildFill="True">
                             <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="20" Height="20"
                                    Margin="0,0,8,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding RightGlyph}"
-                                       FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center" Margin="6,0,2,0"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,2,0">
+                                <Button Content="📌" FontSize="11" Padding="4,2" Margin="0,0,2,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="#CBD5E1" Cursor="Hand"
+                                        Visibility="{Binding ActionVisibility}" ToolTip="{Binding PinTip}"
+                                        Click="BtnQuickPin_Click" Tag="{Binding Entry}"/>
+                                <Button Content="🛡" FontSize="11" Padding="4,2" Margin="0,0,2,0"
+                                        Background="Transparent" BorderThickness="0" Foreground="#CBD5E1" Cursor="Hand"
+                                        Visibility="{Binding ActionVisibility}" ToolTip="{Binding AdminTip}"
+                                        Click="BtnQuickAdmin_Click" Tag="{Binding Entry}"/>
+                                <TextBlock Text="{Binding RightGlyph}" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            </StackPanel>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>

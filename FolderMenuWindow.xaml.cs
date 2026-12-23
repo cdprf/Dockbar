@@ -8,19 +8,22 @@ namespace PackageDockBar;
 public partial class FolderMenuWindow : Window
 {
     private readonly Stack<DockAppEntry> _navStack = new();
-    private readonly Action<DockAppEntry> _onLaunch;
+    private readonly Action<DockAppEntry, bool> _onLaunch;
+    private readonly Action<DockAppEntry> _onTogglePin;
     private readonly Func<DockAppEntry, ContextMenu> _buildContextMenu;
     private bool _suppressDeactivate;
     public string RootId { get; }
 
     public FolderMenuWindow(
         DockAppEntry rootFolder,
-        Action<DockAppEntry> onLaunch,
+        Action<DockAppEntry, bool> onLaunch,
+        Action<DockAppEntry> onTogglePin,
         Func<DockAppEntry, ContextMenu> buildContextMenu)
     {
         InitializeComponent();
         RootId = rootFolder.Id;
         _onLaunch = onLaunch;
+        _onTogglePin = onTogglePin;
         _buildContextMenu = buildContextMenu;
         TxtFilterHint.Text = Loc.T("SubmenuSearchHint");
 
@@ -111,6 +114,9 @@ public partial class FolderMenuWindow : Window
                 Name = entry.Name,
                 Icon = entry.Icon,
                 RightGlyph = entry.IsFolder ? "›" : "",
+                ActionVisibility = entry.IsFolder ? Visibility.Collapsed : Visibility.Visible,
+                PinTip = Loc.T("QuickPinTip"),
+                AdminTip = Loc.T("QuickAdminTip"),
                 SubText = entry.IsFolder
                     ? Loc.F("ToolsCount", entry.TotalExecutableCount)
                     : (string.IsNullOrEmpty(query) ? "" : entry.WorkingDirectory)
@@ -184,7 +190,24 @@ public partial class FolderMenuWindow : Window
         else
         {
             Close();
-            _onLaunch(row.Entry);
+            _onLaunch(row.Entry, false);
+        }
+    }
+
+    private void BtnQuickPin_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement fe && fe.Tag is DockAppEntry entry)
+            _onTogglePin(entry);
+    }
+
+    private void BtnQuickAdmin_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement fe && fe.Tag is DockAppEntry entry)
+        {
+            Close();
+            _onLaunch(entry, true);
         }
     }
 
@@ -225,6 +248,9 @@ public partial class FolderMenuWindow : Window
         public string Name { get; set; } = "";
         public string SubText { get; set; } = "";
         public string RightGlyph { get; set; } = "";
+        public Visibility ActionVisibility { get; set; } = Visibility.Visible;
+        public string PinTip { get; set; } = "";
+        public string AdminTip { get; set; } = "";
         public ImageSource? Icon { get; set; }
     }
 }

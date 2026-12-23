@@ -93,6 +93,42 @@ public static class IconHelper
         return GetDefaultFolderIcon();
     }
 
+    public static ImageSource? LoadCustomIcon(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            return null;
+
+        return Cache.GetOrAdd("CUSTOM:" + filePath, path =>
+        {
+            try
+            {
+                if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                    path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                    {
+                        using var ico = new Icon(path, 48, 48);
+                        return ToFrozenBitmapSource(ico.Handle);
+                    }
+                    return GetExecutableIcon(path);
+                }
+
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri(path, UriKind.Absolute);
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 64;
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
+        });
+    }
+
     private static ImageSource? GetDefaultFolderIcon()
     {
         if (_defaultFolderIcon != null) return _defaultFolderIcon;

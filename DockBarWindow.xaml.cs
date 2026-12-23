@@ -121,6 +121,23 @@ public partial class DockBarWindow : Window
         TglStick.IsChecked = s.StickAppBar;
         RootBorder.Opacity = Math.Clamp(s.BarOpacity, 0.45, 1.0);
 
+        AppBarHelper.ApplyBackdrop(this, s.ThemeMode);
+        if (s.ThemeMode.Equals("Light", StringComparison.OrdinalIgnoreCase))
+        {
+            RootBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 241, 245, 249));
+            RootBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(203, 213, 225));
+        }
+        else if (s.ThemeMode.Equals("Acrylic", StringComparison.OrdinalIgnoreCase))
+        {
+            RootBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(185, 15, 23, 42));
+            RootBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(160, 71, 85, 105));
+        }
+        else
+        {
+            RootBorder.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(238, 15, 23, 42));
+            RootBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(51, 65, 85));
+        }
+
         bool vertical = s.Edge is DockEdge.Left or DockEdge.Right;
         DockPanel.SetDock(ControlsPanel, vertical ? Dock.Top : Dock.Left);
         ControlsPanel.Orientation = vertical ? System.Windows.Controls.Orientation.Vertical : System.Windows.Controls.Orientation.Horizontal;
@@ -174,9 +191,33 @@ public partial class DockBarWindow : Window
         var s = DockSettings.Current;
         bool vertical = s.Edge is DockEdge.Left or DockEdge.Right;
         var hidden = new HashSet<string>(s.HiddenItems, StringComparer.OrdinalIgnoreCase);
+        var allFlat = FlattenAllWithFolders(_allRootEntries).ToList();
+
+        // 0. Optional Recent Apps Folder Icon
+        if (s.ShowRecentsMenu && s.RecentExecutables.Count > 0)
+        {
+            var recentChildren = new List<DockAppEntry>();
+            foreach (var recPath in s.RecentExecutables)
+            {
+                var m = allFlat.FirstOrDefault(x => !x.IsFolder && x.ExecutablePath.Equals(recPath, StringComparison.OrdinalIgnoreCase));
+                if (m != null) recentChildren.Add(m);
+            }
+            if (recentChildren.Count > 0)
+            {
+                var recFolder = new DockAppEntry
+                {
+                    Id = "GROUP:RECENTS",
+                    Name = Loc.T("RecentsTitle"),
+                    PackageName = "Recent",
+                    Source = PackageSourceType.CustomFolder,
+                    Icon = IconHelper.GetExecutableIcon(recentChildren[0].ExecutablePath),
+                    Children = recentChildren
+                };
+                ItemsPanel.Children.Add(CreateAppButton(recFolder, vertical, isPinnedBadge: false));
+            }
+        }
 
         // 1. Pinned executables + Promoted folders first
-        var allFlat = FlattenAllWithFolders(_allRootEntries).ToList();
         var promotedItems = new List<DockAppEntry>();
 
         foreach (var pinPath in s.PinnedExecutables)
@@ -226,6 +267,11 @@ public partial class DockBarWindow : Window
     private System.Windows.Controls.Button CreateAppButton(DockAppEntry entry, bool vertical, bool isPinnedBadge)
     {
         var s = DockSettings.Current;
+        if (s.CustomIcons.TryGetValue(entry.Id, out var customIcoPath))
+        {
+            var customImg = IconHelper.LoadCustomIcon(customIcoPath);
+            if (customImg != null) entry.Icon = customImg;
+        }
         entry.Icon ??= entry.IsFolder
             ? IconHelper.GetFolderIcon(entry.WorkingDirectory)
             : IconHelper.GetExecutableIcon(entry.ExecutablePath);
@@ -332,6 +378,45 @@ public partial class DockBarWindow : Window
                 LaunchEntry(entry);
         };
 
+        // Enable drag-and-drop reordering for pinned executables
+        if (isPinnedBadge && !entry.IsFolder && !s.LockBar)
+        {
+            System.Windows.Point dragStart = default;
+            btn.AllowDrop = true;
+            btn.Tag = entry;
+            btn.PreviewMouseLeftButtonDown += (_, e) => dragStart = e.GetPosition(btn);
+            btn.PreviewMouseMove += (_, e) =>
+            {
+                if (e.LeftButton == MouseButtonState.Pressed)
+                {
+                    var diff = e.GetPosition(btn) - dragStart;
+                    if (Math.Abs(diff.X) > 8 || Math.Abs(diff.Y) > 8)
+                        DragDrop.DoDragDrop(btn, entry.ExecutablePath, System.Windows.DragDropEffects.Move);
+                }
+            };
+            btn.Drop += (_, e) =>
+            {
+                if (e.Data.GetDataPresent(System.Windows.DataFormats.StringFormat))
+                {
+                    var srcExe = e.Data.GetData(System.Windows.DataFormats.StringFormat) as string;
+                    if (!string.IsNullOrEmpty(srcExe) && !srcExe.Equals(entry.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var pins = DockSettings.Current.PinnedExecutables;
+                        int srcIdx = pins.FindIndex(p => p.Equals(srcExe, StringComparison.OrdinalIgnoreCase));
+                        int dstIdx = pins.FindIndex(p => p.Equals(entry.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+                        if (srcIdx >= 0 && dstIdx >= 0)
+                        {
+                            var moved = pins[srcIdx];
+                            pins.RemoveAt(srcIdx);
+                            pins.Insert(dstIdx, moved);
+                            DockSettings.Save();
+                            RenderBarItems();
+                        }
+                    }
+                }
+            };
+        }
+
         if (entry.IsFolder)
         {
             btn.MouseEnter += (_, _) =>
@@ -373,7 +458,7 @@ public partial class DockBarWindow : Window
         if (_openFolderMenu != null && _openFolderMenu.RootId == folder.Id)
             return;
         _openFolderMenu?.Close();
-        _openFolderMenu = new FolderMenuWindow(folder, entry => LaunchEntry(entry), BuildItemContextMenu);
+        _openFolderMenu = new FolderMenuWindow(folder, (entry, asAdmin) => LaunchEntry(entry, asAdmin), TogglePin, BuildItemContextMenu);
         _openFolderMenu.MouseEnter += (_, _) => _hoverCloseTimer.Stop();
         _openFolderMenu.MouseLeave += (_, _) =>
         {
@@ -389,11 +474,32 @@ public partial class DockBarWindow : Window
         _openFolderMenu.Activate();
     }
 
+    private void TogglePin(DockAppEntry entry)
+    {
+        if (entry.IsFolder || string.IsNullOrWhiteSpace(entry.ExecutablePath)) return;
+        bool isPinned = DockSettings.Current.PinnedExecutables.Contains(entry.ExecutablePath, StringComparer.OrdinalIgnoreCase);
+        if (isPinned)
+            DockSettings.Current.PinnedExecutables.RemoveAll(p => p.Equals(entry.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+        else
+            DockSettings.Current.PinnedExecutables.Add(entry.ExecutablePath);
+        DockSettings.Save();
+        RenderBarItems();
+    }
+
     private void LaunchEntry(DockAppEntry entry, bool asAdmin = false)
     {
         try
         {
             StartupService.LaunchApp(entry, asAdmin);
+            if (!entry.IsFolder && !string.IsNullOrWhiteSpace(entry.ExecutablePath))
+            {
+                var rec = DockSettings.Current.RecentExecutables;
+                rec.RemoveAll(r => r.Equals(entry.ExecutablePath, StringComparison.OrdinalIgnoreCase));
+                rec.Insert(0, entry.ExecutablePath);
+                if (rec.Count > 8) rec.RemoveRange(8, rec.Count - 8);
+                DockSettings.Save();
+                if (DockSettings.Current.ShowRecentsMenu) RenderBarItems();
+            }
         }
         catch (Exception ex)
         {
@@ -468,6 +574,38 @@ public partial class DockBarWindow : Window
             RenderBarItems();
         };
         cm.Items.Add(hideItem);
+
+        cm.Items.Add(new Separator());
+        var customIco = new MenuItem { Header = Loc.T("CtxCustomIcon") };
+        customIco.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = Loc.T("DlgSelectIcon"),
+                Filter = "Icons & Images|*.ico;*.png;*.exe|All Files|*.*"
+            };
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.FileName))
+            {
+                DockSettings.Current.CustomIcons[entry.Id] = dlg.FileName;
+                entry.Icon = IconHelper.LoadCustomIcon(dlg.FileName);
+                DockSettings.Save();
+                RenderBarItems();
+            }
+        };
+        cm.Items.Add(customIco);
+
+        if (DockSettings.Current.CustomIcons.ContainsKey(entry.Id))
+        {
+            var resetIco = new MenuItem { Header = Loc.T("CtxResetIcon") };
+            resetIco.Click += (_, _) =>
+            {
+                DockSettings.Current.CustomIcons.Remove(entry.Id);
+                entry.Icon = null;
+                DockSettings.Save();
+                RenderBarItems();
+            };
+            cm.Items.Add(resetIco);
+        }
 
         return cm;
     }
@@ -552,6 +690,24 @@ public partial class DockBarWindow : Window
         var hov = new MenuItem { Header = Loc.T("MenuHoverOpen"), IsCheckable = true, IsChecked = s.HoverOpenMenus };
         hov.Click += (_, _) => { s.HoverOpenMenus = !s.HoverOpenMenus; DockSettings.Save(); };
         cm.Items.Add(hov);
+
+        var rec = new MenuItem { Header = Loc.T("MenuShowRecents"), IsCheckable = true, IsChecked = s.ShowRecentsMenu };
+        rec.Click += (_, _) => { s.ShowRecentsMenu = !s.ShowRecentsMenu; DockSettings.Save(); RenderBarItems(); };
+        cm.Items.Add(rec);
+
+        var themeMenu = new MenuItem { Header = Loc.T("MenuTheme") };
+        foreach (var (mode, key) in new[] { ("Acrylic", "ThemeAcrylic"), ("Dark", "ThemeDark"), ("Light", "ThemeLight") })
+        {
+            var mi = new MenuItem { Header = Loc.T(key), IsCheckable = true, IsChecked = s.ThemeMode.Equals(mode, StringComparison.OrdinalIgnoreCase) };
+            mi.Click += (_, _) =>
+            {
+                s.ThemeMode = mode;
+                DockSettings.Save();
+                ApplyDockSettingsToWindow();
+            };
+            themeMenu.Items.Add(mi);
+        }
+        cm.Items.Add(themeMenu);
 
         var sizeMenu = new MenuItem { Header = Loc.T("MenuIconSize") };
         foreach (var (sz, key) in new[] { (18, "SizeSmall"), (24, "SizeMedium"), (32, "SizeLarge") })
