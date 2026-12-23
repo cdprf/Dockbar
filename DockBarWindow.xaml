@@ -1,0 +1,72 @@
+<Window x:Class="PackageDockBar.DockBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PackageDockBar"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing"
+        MouseEnter="Window_MouseEnter"
+        MouseLeave="Window_MouseLeave"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Border x:Name="RootBorder"
+            Background="#EA0F172A"
+            BorderBrush="#334155"
+            BorderThickness="1"
+            CornerRadius="8"
+            Padding="4"
+            MouseRightButtonUp="RootBorder_MouseRightButtonUp">
+        <Grid x:Name="MainLayout">
+            <!-- Control strip + Scrollable App Items -->
+            <DockPanel x:Name="DockRoot" LastChildFill="True">
+                <!-- Drag Handle & Quick Controls -->
+                <StackPanel x:Name="ControlsPanel" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Drag Grip -->
+                    <Border x:Name="DragGrip" Background="Transparent" Padding="6,4" Cursor="SizeAll"
+                            MouseLeftButtonDown="DragGrip_MouseLeftButtonDown"
+                            MouseMove="DragGrip_MouseMove"
+                            MouseLeftButtonUp="DragGrip_MouseLeftButtonUp">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="⋮⋮" FontSize="14" FontWeight="Bold" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <Image x:Name="ImgBrand" Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Quick Search (Ctrl+Space) -->
+                    <Button x:Name="BtnSearch" Style="{StaticResource DockIconButton}" Click="BtnSearch_Click">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="13"/>
+                    </Button>
+
+                    <!-- Stick (AppBar) -->
+                    <ToggleButton x:Name="TglStick" Style="{StaticResource DockToggleButton}" Click="TglStick_Click">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE840;" FontSize="13"/>
+                    </ToggleButton>
+
+                    <!-- Always on Top -->
+                    <ToggleButton x:Name="TglTopmost" Style="{StaticResource DockToggleButton}" Click="TglTopmost_Click">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74A;" FontSize="13"/>
+                    </ToggleButton>
+
+                    <!-- Settings / Bar Menu -->
+                    <Button x:Name="BtnMenu" Style="{StaticResource DockIconButton}" Click="BtnMenu_Click">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="13"/>
+                    </Button>
+
+                    <Border x:Name="SepControls" Width="1" Height="22" Background="#334155" Margin="4,0"/>
+                </StackPanel>
+
+                <!-- App Buttons Strip -->
+                <ScrollViewer x:Name="ItemsScroll"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled"
+                              PreviewMouseWheel="ItemsScroll_PreviewMouseWheel"
+                              CanContentScroll="False">
+                    <StackPanel x:Name="ItemsPanel" Orientation="Horizontal" VerticalAlignment="Center"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>
