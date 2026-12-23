@@ -18,6 +18,10 @@ public partial class DockBarWindow : Window
     private readonly List<FileSystemWatcher> _watchers = new();
     private readonly DispatcherTimer _rescanDebounce = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer _autoHideTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    private readonly DispatcherTimer _hoverOpenTimer = new() { Interval = TimeSpan.FromMilliseconds(160) };
+    private readonly DispatcherTimer _hoverCloseTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private DockAppEntry? _pendingHoverFolder;
+    private FrameworkElement? _pendingHoverAnchor;
 
     private bool _isDragging;
     private System.Windows.Point _dragStartScreen;
@@ -43,6 +47,20 @@ public partial class DockBarWindow : Window
             _autoHideTimer.Stop();
             if (DockSettings.Current.AutoHide && _openFolderMenu == null && !IsMouseOver)
                 CollapseForAutoHide();
+        };
+
+        _hoverOpenTimer.Tick += (_, _) =>
+        {
+            _hoverOpenTimer.Stop();
+            if (_pendingHoverFolder != null && _pendingHoverAnchor != null && _pendingHoverAnchor.IsMouseOver)
+                OpenFolderMenu(_pendingHoverFolder, _pendingHoverAnchor);
+        };
+
+        _hoverCloseTimer.Tick += (_, _) =>
+        {
+            _hoverCloseTimer.Stop();
+            if (_openFolderMenu != null && !_openFolderMenu.IsPointerInside() && !IsMouseOver)
+                _openFolderMenu.Close();
         };
 
         try
@@ -248,17 +266,44 @@ public partial class DockBarWindow : Window
             Style = (Style)FindResource("DockIconButton"),
             Content = content,
             ToolTip = entry.TooltipText,
+            Padding = s.ShowLabels ? new Thickness(6, 4, 6, 4) : new Thickness(7, 5, 7, 5),
             HorizontalContentAlignment = vertical ? System.Windows.HorizontalAlignment.Left : System.Windows.HorizontalAlignment.Center,
             Background = isPinnedBadge ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(45, 56, 189, 248)) : System.Windows.Media.Brushes.Transparent
         };
 
         btn.Click += (_, _) =>
         {
+            _hoverOpenTimer.Stop();
             if (entry.IsFolder)
                 OpenFolderMenu(entry, btn);
             else
                 LaunchEntry(entry);
         };
+
+        if (entry.IsFolder)
+        {
+            btn.MouseEnter += (_, _) =>
+            {
+                if (!DockSettings.Current.HoverOpenMenus) return;
+                _hoverCloseTimer.Stop();
+                if (_openFolderMenu != null && _openFolderMenu.RootId == entry.Id)
+                    return;
+                _pendingHoverFolder = entry;
+                _pendingHoverAnchor = btn;
+                _hoverOpenTimer.Stop();
+                _hoverOpenTimer.Start();
+            };
+
+            btn.MouseLeave += (_, _) =>
+            {
+                _hoverOpenTimer.Stop();
+                if (DockSettings.Current.HoverOpenMenus && _openFolderMenu != null)
+                {
+                    _hoverCloseTimer.Stop();
+                    _hoverCloseTimer.Start();
+                }
+            };
+        }
 
         btn.MouseRightButtonUp += (_, e) =>
         {
@@ -273,8 +318,19 @@ public partial class DockBarWindow : Window
 
     private void OpenFolderMenu(DockAppEntry folder, FrameworkElement anchor)
     {
+        if (_openFolderMenu != null && _openFolderMenu.RootId == folder.Id)
+            return;
         _openFolderMenu?.Close();
         _openFolderMenu = new FolderMenuWindow(folder, entry => LaunchEntry(entry), BuildItemContextMenu);
+        _openFolderMenu.MouseEnter += (_, _) => _hoverCloseTimer.Stop();
+        _openFolderMenu.MouseLeave += (_, _) =>
+        {
+            if (DockSettings.Current.HoverOpenMenus)
+            {
+                _hoverCloseTimer.Stop();
+                _hoverCloseTimer.Start();
+            }
+        };
         _openFolderMenu.Closed += (_, _) => _openFolderMenu = null;
         _openFolderMenu.PositionNear(anchor, DockSettings.Current.Edge);
         _openFolderMenu.Show();
@@ -415,6 +471,19 @@ public partial class DockBarWindow : Window
             RenderBarItems();
         };
         cm.Items.Add(lbl);
+
+        var grp = new MenuItem { Header = Loc.T("MenuGroupBySource"), IsCheckable = true, IsChecked = s.GroupBySource };
+        grp.Click += async (_, _) =>
+        {
+            s.GroupBySource = !s.GroupBySource;
+            DockSettings.Save();
+            await RescanPackagesAsync();
+        };
+        cm.Items.Add(grp);
+
+        var hov = new MenuItem { Header = Loc.T("MenuHoverOpen"), IsCheckable = true, IsChecked = s.HoverOpenMenus };
+        hov.Click += (_, _) => { s.HoverOpenMenus = !s.HoverOpenMenus; DockSettings.Save(); };
+        cm.Items.Add(hov);
 
         var sizeMenu = new MenuItem { Header = Loc.T("MenuIconSize") };
         foreach (var (sz, key) in new[] { (18, "SizeSmall"), (24, "SizeMedium"), (32, "SizeLarge") })

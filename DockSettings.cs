@@ -20,8 +20,10 @@ public class DockSettingsData
     public bool AlwaysOnTop { get; set; } = true;
     public bool AutoHide { get; set; } = false;
     public bool LockBar { get; set; } = false;
-    public bool ShowLabels { get; set; } = true;
-    public int IconSize { get; set; } = 24;
+    public bool ShowLabels { get; set; } = false;
+    public bool GroupBySource { get; set; } = true;
+    public bool HoverOpenMenus { get; set; } = true;
+    public int IconSize { get; set; } = 26;
     public double BarOpacity { get; set; } = 0.95;
     public double FloatingLeft { get; set; } = 120;
     public double FloatingTop { get; set; } = 80;

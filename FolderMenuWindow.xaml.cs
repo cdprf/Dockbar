@@ -11,6 +11,7 @@ public partial class FolderMenuWindow : Window
     private readonly Action<DockAppEntry> _onLaunch;
     private readonly Func<DockAppEntry, ContextMenu> _buildContextMenu;
     private bool _suppressDeactivate;
+    public string RootId { get; }
 
     public FolderMenuWindow(
         DockAppEntry rootFolder,
@@ -18,6 +19,7 @@ public partial class FolderMenuWindow : Window
         Func<DockAppEntry, ContextMenu> buildContextMenu)
     {
         InitializeComponent();
+        RootId = rootFolder.Id;
         _onLaunch = onLaunch;
         _buildContextMenu = buildContextMenu;
         TxtFilterHint.Text = Loc.T("SubmenuSearchHint");
@@ -214,6 +216,8 @@ public partial class FolderMenuWindow : Window
             try { Close(); } catch { }
         }
     }
+
+    public bool IsPointerInside() => IsMouseOver;
 
     private class SubmenuRow
     {

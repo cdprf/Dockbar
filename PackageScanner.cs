@@ -25,15 +25,49 @@ public static class PackageScanner
     public static List<DockAppEntry> ScanAll(DockSettingsData settings)
     {
         var results = new List<DockAppEntry>();
+        var scoopItems = settings.ScanScoop ? ScanScoop() : new List<DockAppEntry>();
+        var chocoItems = settings.ScanChocolatey ? ScanChocolatey(scoopItems) : new List<DockAppEntry>();
 
-        if (settings.ScanScoop)
+        if (settings.GroupBySource)
         {
-            results.AddRange(ScanScoop());
+            if (scoopItems.Count > 0)
+            {
+                var scoopDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop");
+                var scoopExe = FindRepresentativeExe(scoopItems, "scoop", "everything", "7z");
+                results.Add(new DockAppEntry
+                {
+                    Id = "GROUP:SCOOP",
+                    Name = "Scoop Apps",
+                    Description = $"{scoopItems.Count} packages",
+                    WorkingDirectory = Directory.Exists(scoopDir) ? scoopDir : "",
+                    PackageName = "Scoop",
+                    Source = PackageSourceType.Scoop,
+                    Icon = IconHelper.GetExecutableIcon(scoopExe) ?? IconHelper.GetFolderIcon(scoopDir),
+                    Children = scoopItems.OrderByDescending(x => x.IsFolder).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList()
+                });
+            }
+
+            if (chocoItems.Count > 0)
+            {
+                var chocoDir = @"C:\ProgramData\chocolatey";
+                var chocoExe = FindRepresentativeExe(chocoItems, "chocolateygui", "everything", "ffmpeg");
+                results.Add(new DockAppEntry
+                {
+                    Id = "GROUP:CHOCO",
+                    Name = "Chocolatey Apps",
+                    Description = $"{chocoItems.Count} packages",
+                    WorkingDirectory = Directory.Exists(chocoDir) ? chocoDir : "",
+                    PackageName = "Chocolatey",
+                    Source = PackageSourceType.Chocolatey,
+                    Icon = IconHelper.GetExecutableIcon(chocoExe) ?? IconHelper.GetFolderIcon(chocoDir),
+                    Children = chocoItems.OrderByDescending(x => x.IsFolder).ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList()
+                });
+            }
         }
-
-        if (settings.ScanChocolatey)
+        else
         {
-            results.AddRange(ScanChocolatey(results));
+            results.AddRange(scoopItems);
+            results.AddRange(chocoItems);
         }
 
         foreach (var customDir in settings.CustomFolders.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -48,10 +82,21 @@ public static class PackageScanner
             }
         }
 
-        return results
-            .OrderByDescending(r => r.IsFolder)
-            .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return settings.GroupBySource
+            ? results
+            : results.OrderByDescending(r => r.IsFolder).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static string? FindRepresentativeExe(List<DockAppEntry> entries, params string[] preferredNames)
+    {
+        foreach (var pref in preferredNames)
+        {
+            var match = entries.FirstOrDefault(e => !e.IsFolder &&
+                (e.Name.Contains(pref, StringComparison.OrdinalIgnoreCase) ||
+                 e.ExecutablePath.Contains(pref, StringComparison.OrdinalIgnoreCase)));
+            if (match != null) return match.ExecutablePath;
+        }
+        return entries.FirstOrDefault(e => !e.IsFolder && !string.IsNullOrEmpty(e.ExecutablePath))?.ExecutablePath;
     }
 
     private static List<DockAppEntry> ScanScoop()
